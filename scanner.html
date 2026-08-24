@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scanner QR — E-Tamu Kanwil Kemenag Maluku</title>
+<script src="https://unpkg.com/html5-qrcode" defer></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7fb;font-family:Arial,sans-serif;color:#172033}
+.wrap{max-width:620px;margin:auto;padding:18px}
+.card{background:#fff;border:1px solid #dbe3ee;border-radius:18px;padding:20px;box-shadow:0 8px 25px rgba(15,23,42,.06)}
+.header{background:linear-gradient(135deg,#0e3965,#1b65a5);color:#fff;border-radius:18px;padding:22px;margin-bottom:15px}
+.header h1{margin:0 0 6px;font-size:24px}
+.muted{color:#64748b;font-size:13px}
+#reader{width:100%;margin:16px auto;border-radius:14px;overflow:hidden}
+#reader video{border-radius:12px}
+.result{display:none;margin-top:16px;padding:16px;border-radius:12px}
+.ok{display:block;background:#ecfdf5;border:1px solid #86efac;color:#166534}
+.err{display:block;background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.info{display:block;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}
+button{border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:pointer;background:#1d67b1;color:#fff}
+button.secondary{background:#e2e8f0;color:#172033}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>📷 Scanner QR E-Tamu</h1>
+    <div>Kanwil Kementerian Agama Provinsi Maluku</div>
+  </div>
+
+  <div class="card">
+    <h2>Scan QR Tamu</h2>
+    <p class="muted">Izinkan kamera, lalu arahkan ke QR kunjungan. Halaman ini harus dibuka langsung melalui HTTPS, bukan di dalam iframe.</p>
+    <div id="reader"></div>
+    <div id="result" class="result info">Menunggu kamera...</div>
+    <br>
+    <button class="secondary" onclick="location.reload()">↻ Scan Lagi</button>
+  </div>
+</div>
+
+<script>
+/*
+  GANTI nilai ini dengan URL Web App Apps Script V3.1 Anda.
+  Contoh:
+  https://script.google.com/macros/s/XXXXXXXX/exec
+*/
+const APPS_SCRIPT_URL = 'PASTE_URL_WEB_APP_APPS_SCRIPT_DI_SINI';
+
+let locked = false;
+
+function show(type, msg){
+  const el = document.getElementById('result');
+  el.className = 'result ' + type;
+  el.innerHTML = msg;
+}
+
+function extractVisit(raw){
+  try{
+    const u = new URL(raw);
+    const id = u.searchParams.get('id');
+    const token = u.searchParams.get('token');
+    if(id && token) return {id,token};
+  }catch(e){}
+  return null;
+}
+
+function onScanSuccess(decodedText){
+  if(locked) return;
+  const data = extractVisit(decodedText);
+  if(!data){
+    show('err','❌ QR tidak dikenali sebagai QR E-Tamu.');
+    return;
+  }
+  locked = true;
+  show('info','⏳ QR terbaca. Memvalidasi kunjungan...');
+  const target = APPS_SCRIPT_URL +
+    '?mode=qr_checkin&id=' + encodeURIComponent(data.id) +
+    '&token=' + encodeURIComponent(data.token);
+  setTimeout(()=>{ window.location.href = target; }, 500);
+}
+
+function onScanFailure(errorMessage){}
+
+window.addEventListener('load', ()=>{
+  if(APPS_SCRIPT_URL.indexOf('PASTE_URL') === 0){
+    show('err','⚠️ Isi APPS_SCRIPT_URL terlebih dahulu di file scanner.html.');
+    return;
+  }
+  if(!window.Html5Qrcode){
+    show('err','⚠️ Library scanner belum termuat. Periksa koneksi internet lalu refresh.');
+    return;
+  }
+  const scanner = new Html5Qrcode("reader");
+  scanner.start(
+    {facingMode:"environment"},
+    {fps:10, qrbox:{width:260,height:260}},
+    onScanSuccess,
+    onScanFailure
+  ).catch(err=>{
+    show('err','❌ Kamera tidak dapat dibuka.<br><br>' +
+      'Pastikan:<br>• halaman HTTPS<br>• izin kamera di Chrome aktif<br>• kamera tidak sedang dipakai aplikasi lain<br><br>' +
+      'Detail: '+String(err));
+  });
+});
+</script>
+</body>
+</html>
